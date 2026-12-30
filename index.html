@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>おでかけガイド（5km圏内 電車・バス対応版）</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.65; }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 1.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased flex justify-center min-h-screen">
+
+    <!-- スマホサイズ最適化コンテナ -->
+    <div class="w-full max-w-md bg-slate-50 min-h-screen shadow-xl relative flex flex-col pb-24">
+
+        <!-- ステータスバナー -->
+        <div id="mode-banner" class="bg-slate-900 text-slate-200 text-[11px] py-1.5 px-4 flex items-center justify-center gap-1.5 sticky top-0 z-40">
+            <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+            <span id="mode-banner-text" class="truncate">5km圏内スキャン対応：Overpass API ＋ リアルタイム風デモ時刻</span>
+        </div>
+
+        <!-- スティッキーヘッダー -->
+        <header class="bg-white/95 backdrop-blur-md px-4 pt-3.5 pb-3 border-b border-slate-200/80 sticky top-[28px] z-30 shadow-sm">
+            <!-- 上段：アプリ名・現在時刻・現在地ボタン -->
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shrink-0">
+                        <i data-lucide="compass" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="font-bold text-base tracking-tight text-slate-900 leading-tight truncate">おでかけガイド</h1>
+                        <div class="flex items-center gap-1 text-[11px] text-slate-500 tabular-nums">
+                            <i data-lucide="clock" class="w-3 h-3"></i>
+                            <span id="live-clock">--:--:--</span>
+                            <span class="mx-1 text-slate-300">|</span>
+                            <span class="text-blue-600 font-semibold">半径5km</span>
+                        </div>
+                    </div>
+                </div>
+                <button id="btn-location" class="flex items-center gap-1 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold px-3.5 py-2 rounded-full transition-colors shrink-0 shadow-sm">
+                    <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                    <span>現在地を取得</span>
+                </button>
+            </div>
+
+            <!-- 現在の地区名表示バー（固定エリア切替ボタンから変更） -->
+            <div class="bg-slate-100/90 border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-6 h-6 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-semibold text-slate-400 leading-none mb-0.5">現在のエリア</div>
+                        <div id="location-text" class="text-xs font-bold text-slate-800 truncate">福岡県 北九州市八幡西区（初期位置）</div>
+                    </div>
+                </div>
+                <span id="data-source-badge" class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">
+                    待機中
+                </span>
+            </div>
+        </header>
+
+        <!-- メインコンテンツ -->
+        <main class="flex-1 px-4 pt-4 space-y-4">
+
+            <!-- ========== タブ1：交通（5km圏内） ========== -->
+            <div id="view-transit" class="space-y-4">
+
+                <!-- 電車 / バス 切り替えタブ -->
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="radar" class="w-4 h-4 text-blue-600"></i>
+                            <h2 class="font-bold text-xs text-slate-800">5km圏内の電車・バス</h2>
+                        </div>
+                        <button id="btn-rescan" class="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 bg-blue-50 px-2.5 py-1 rounded-full transition-colors">
+                            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                            <span>再スキャン</span>
+                        </button>
+                    </div>
+
+                    <!-- 種別タブ（すべて / 電車 / バス） -->
+                    <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl" id="mode-tabs">
+                        <button data-mode="all" class="mode-tab py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-900 text-white shadow-sm">
+                            すべて
+                        </button>
+                        <button data-mode="train" class="mode-tab py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+                            🚃 電車
+                        </button>
+                        <button data-mode="bus" class="mode-tab py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+                            🚌 バス
+                        </button>
+                    </div>
+
+                    <!-- 運行会社（事業者）の動的フィルター -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-semibold text-slate-500">検出された運行会社で絞り込み</span>
+                            <span id="transit-count" class="font-bold text-blue-600">0件</span>
+                        </div>
+                        <div id="operator-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                            <!-- JSで重複なし抽出＆動的生成 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ローディング表示 -->
+                <div id="transit-loading" class="hidden bg-white rounded-2xl p-6 text-center border border-slate-200/80 shadow-sm">
+                    <div class="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-2"></div>
+                    <div class="text-xs font-bold text-slate-700">現在地から半径5km圏内の駅・バス停を検索中...</div>
+                    <div class="text-[11px] text-slate-400 mt-1">OpenStreetMap Overpass API へ接続しています</div>
+                </div>
+
+                <!-- 駅・バス停＆次発時刻リスト -->
+                <div id="transit-list" class="space-y-3">
+                    <!-- JSで動的描画 -->
+                </div>
+            </div>
+
+            <!-- ========== タブ2：観光・グルメ ========== -->
+            <div id="view-spots" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="font-bold text-base text-slate-900">周辺の観光・グルメ</h2>
+                        <p class="text-[11px] text-slate-500">現在地からの距離とGoogleマップ経路案内</p>
+                    </div>
+                    <span id="spot-count" class="text-xs font-bold text-slate-600 bg-slate-200/70 px-2.5 py-0.5 rounded-full">0件</span>
+                </div>
+
+                <!-- カテゴリ＆5km圏内フィルター -->
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="category-filters">
+                    <button data-category="all" class="cat-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-slate-900 text-white shadow-sm">
+                        すべて
+                    </button>
+                    <button data-category="sightseeing" class="cat-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+                        🏯 観光
+                    </button>
+                    <button data-category="gourmet" class="cat-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+                        🍜 グルメ
+                    </button>
+                    <button data-category="cafe" class="cat-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+                        ☕ カフェ
+                    </button>
+                    <button id="btn-spot-5km" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-white text-blue-600 border border-blue-200 hover:bg-blue-50">
+                        📍 5km圏内のみ
+                    </button>
+                </div>
+
+                <!-- サブカテゴリフィルター（観光・グルメ・カフェ選択時に表示） -->
+                <div id="subcategory-filters" class="hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mt-2">
+                    <!-- JSで動的生成 -->
+                </div>
+
+                <!-- スポットカード一覧 -->
+                <div id="spot-list" class="space-y-4">
+                    <!-- JSで動的描画 -->
+                </div>
+            </div>
+
+        </main>
+
+        <!-- トースト通知 -->
+        <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg transition-all duration-300 opacity-0 pointer-events-none z-50 whitespace-nowrap max-w-[92%] truncate">
+            通知メッセージ
+        </div>
+
+        <!-- 下部固定ナビゲーション（2タブ切替） -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-6 py-2 grid grid-cols-2 gap-2 z-30">
+            <button data-view="transit" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-blue-600 bg-blue-50/70 transition-colors">
+                <i data-lucide="train-front" class="w-5 h-5"></i>
+                <span class="text-[11px] font-bold">交通（5km圏内）</span>
+            </button>
+            <button data-view="spots" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-slate-500 hover:text-slate-800 transition-colors">
+                <i data-lucide="utensils" class="w-5 h-5"></i>
+                <span class="text-[11px] font-bold">観光・グルメ</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <script>
+        // エリアごとのデフォルト座標・フォールバック用リアル交通データ・観光グルメデータ
+        const AREA_DATA = {
+            kurosaki: {
+                label: '八幡西・黒崎',
+                defaultCoords: { lat: 33.8669, lng: 130.7662 },
+                defaultName: '福岡県北九州市八幡西区（黒崎駅周辺）',
+                fallbackTransit: [
+                    { id: 'fb_kr1', type: 'train', name: '黒崎駅', operator: 'JR九州', line: '鹿児島本線（下り・博多方面）', lat: 33.8669, lng: 130.7662, initialSec: 145, status: '平常運転' },
+                    { id: 'fb_kr2', type: 'train', name: '黒崎駅前駅', operator: '筑豊電気鉄道', line: '筑豊電気鉄道線（直方方面）', lat: 33.8662, lng: 130.7670, initialSec: 92, status: '平常運転' },
+                    { id: 'fb_kr3', type: 'bus', name: '黒崎バスセンター', operator: '西鉄バス北九州', line: '1番・小倉・砂津方面', lat: 33.8665, lng: 130.7652, initialSec: 65, status: '平常運転' },
+                    { id: 'fb_kr4', type: 'bus', name: '西鉄黒崎バスセンター', operator: '西鉄バス北九州', line: '75番・折尾・八幡西方面', lat: 33.8661, lng: 130.7656, initialSec: 215, status: '2分遅れ' },
+                    { id: 'fb_kr5', type: 'bus', name: '熊手四ツ角', operator: '北九州市営バス', line: '若松・折尾方面', lat: 33.8648, lng: 130.7640, initialSec: 310, status: '平常運転' },
+                    { id: 'fb_kr6', type: 'train', name: '西黒崎駅', operator: '筑豊電気鉄道', line: '筑豊電気鉄道線（黒崎駅前行）', lat: 33.8641, lng: 130.7615, initialSec: 240, status: '平常運転' },
+                    { id: 'fb_kr7', type: 'train', name: '八幡駅', operator: 'JR九州', line: '鹿児島本線（上り・小倉方面）', lat: 33.8725, lng: 130.7932, initialSec: 185, status: '平常運転' },
+                    { id: 'fb_kr8', type: 'train', name: '折尾駅', operator: 'JR九州', line: '鹿児島本線・筑豊本線', lat: 33.8642, lng: 130.7131, initialSec: 270, status: '平常運転' },
+                    { id: 'fb_kr9', type: 'bus', name: '折尾駅西口', operator: '北九州市営バス', line: '学術研究都市方面', lat: 33.8638, lng: 130.7120, initialSec: 120, status: '平常運転' }
+                ],
+                spots: [
+                    {
+                        id: 'ks1', name: '黒崎商店街（カムズ通り）', category: 'gourmet', categoryLabel: 'グルメ',
+                        subCategory: 'local', subCategoryLabel: '地元グルメ',
+                        rating: 4.3, desc: '黒崎駅前のアーケード商店街。老舗の食堂や居酒屋、ローカルな惣菜店が軒を連ねています。',
+                        lat: 33.8645, lng: 130.7652,
+                        image: 'https://placehold.co/600x360/ffedd5/9a3412?text=Kurosaki+Arcade'
+                    },
+                    {
+                        id: 'ks1_ramen', name: '黒崎とんこつラーメン軒', category: 'gourmet', categoryLabel: 'グルメ',
+                        subCategory: 'noodle', subCategoryLabel: '麺類',
+                        rating: 4.4, desc: '地元で長年愛される濃厚とんこつラーメン。替え玉や辛子高菜も定番です。',
+                        lat: 33.8658, lng: 130.7650,
+                        image: 'https://placehold.co/600x360/fee2e2/991b1b?text=Tonkotsu+Ramen'
+                    },
+                    {
+                        id: 'ks2', name: '岡田宮（おかだぐう）', category: 'sightseeing', categoryLabel: '観光',
+                        subCategory: 'shrine', subCategoryLabel: '神社・史跡',
+                        rating: 4.5, desc: '神武天皇ゆかりの古社。黒崎の氏神様として知られ、緑豊かな境内は散策にぴったりです。',
+                        lat: 33.8615, lng: 130.7634,
+                        image: 'https://placehold.co/600x360/fef3c7/92400e?text=Okadagu+Shrine'
+                    },
+                    {
+                        id: 'ks3', name: '皿倉山ケーブルカー・山麓駅', category: 'sightseeing', categoryLabel: '観光',
+                        subCategory: 'view', subCategoryLabel: '景色・展望',
+                        rating: 4.7, desc: '「新日本三大夜景」に選ばれるパノラマ展望台へ。北九州市街と関門海峡まで見渡せます。',
+                        lat: 33.8576, lng: 130.7998,
+                        image: 'https://placehold.co/600x360/dbeafe/1e40af?text=Mt.+Sarakura'
+                    },
+                    {
+                        id: 'ks4', name: '八幡西ロースタリー＆カフェ', category: 'cafe', categoryLabel: 'カフェ',
+                        subCategory: 'roastery', subCategoryLabel: 'ロースタリー',
+                        rating: 4.5, desc: '自家焙煎のスペシャルティコーヒーと焼き菓子が楽しめる落ち着いたローカルカフェ。',
+                        lat: 33.8655, lng: 130.7685,
+                        image: 'https://placehold.co/600x360/e0f2fe/075985?text=Kurosaki+Cafe'
+                    },
+                    {
+                        id: 'ks5', name: '小倉城・小倉城庭園（遠出）', category: 'sightseeing', categoryLabel: '観光',
+                        subCategory: 'shrine', subCategoryLabel: '神社・史跡',
+                        rating: 4.6, desc: '5km圏外フィルターの確認用スポット。黒崎からJR九州や西鉄バスで小倉方面へアクセスできます。',
+                        lat: 33.8845, lng: 130.8744,
+                        image: 'https://placehold.co/600x360/dcfce7/166534?text=Kokura+Castle'
+                    }
+                ]
+            },
+            asakusa: {
+                label: '東京・浅草',
+                defaultCoords: { lat: 35.7119, lng: 139.7966 },
+                defaultName: '東京都台東区（浅草駅周辺）',
+                fallbackTransit: [
+                    { id: 'fb_as1', type: 'train', name: '浅草駅', operator: '東京メトロ', line: '銀座線（渋谷行）', lat: 35.7119, lng: 139.7982, initialSec: 75, status: '平常運転' },
+                    { id: 'fb_as2', type: 'train', name: '浅草駅', operator: '都営地下鉄', line: '浅草線（押上方面）', lat: 35.7107, lng: 139.7967, initialSec: 155, status: '平常運転' },
+                    { id: 'fb_as3', type: 'train', name: '浅草駅', operator: '東武鉄道', line: '東武スカイツリーライン', lat: 35.7120, lng: 139.7986, initialSec: 210, status: '平常運転' },
+                    { id: 'fb_as4', type: 'bus', name: '浅草雷門', operator: '都営バス', line: '都08・錦糸町駅前行', lat: 35.7109, lng: 139.7962, initialSec: 110, status: '平常運転' },
+                    { id: 'fb_as5', type: 'bus', name: '浅草二丁目', operator: '台東区めぐりん', line: '北めぐりん（浅草駅循環）', lat: 35.7145, lng: 139.7945, initialSec: 260, status: '平常運転' },
+                    { id: 'fb_as6', type: 'train', name: '押上駅', operator: '京成電鉄', line: '押上線・スカイアクセス', lat: 35.7103, lng: 139.8133, initialSec: 190, status: '平常運転' }
+                ],
+                spots: [
+                    {
+                        id: 'as1', name: '浅草寺・雷門', category: 'sightseeing', categoryLabel: '観光',
+                        subCategory: 'shrine', subCategoryLabel: '神社・史跡',
+                        rating: 4.7, desc: '都内最古の寺院。大提灯の雷門や仲見世通りでの食べ歩きが楽しめる定番スポット。',
+                        lat: 35.7148, lng: 139.7967,
+                        image: 'https://placehold.co/600x360/fef3c7/92400e?text=Senso-ji+Temple'
+                    },
+                    {
+                        id: 'as2', name: '東京スカイツリー', category: 'sightseeing', categoryLabel: '観光',
+                        subCategory: 'view', subCategoryLabel: '景色・展望',
+                        rating: 4.6, desc: '高さ634mのタワー。展望台や足元の東京ソラマチでショッピングとグルメを満喫。',
+                        lat: 35.7101, lng: 139.8107,
+                        image: 'https://placehold.co/600x360/dbeafe/1e40af?text=Tokyo+Skytree'
+                    },
+                    {
+                        id: 'as3', name: '浅草ホッピー通り・もんじゃ', category: 'gourmet', categoryLabel: 'グルメ',
+                        subCategory: 'local', subCategoryLabel: '地元グルメ',
+                        rating: 4.4, desc: '下町情緒あふれる通り。名物の牛すじ煮込みやもんじゃ焼きが楽しめます。',
+                        lat: 35.7135, lng: 139.7941,
+                        image: 'https://placehold.co/600x360/fee2e2/991b1b?text=Asakusa+Gourmet'
+                    },
+                    {
+                        id: 'as4', name: '隅田川リバーサイドカフェ', category: 'cafe', categoryLabel: 'カフェ',
+                        subCategory: 'sweets', subCategoryLabel: 'スイーツ',
+                        rating: 4.5, desc: '隅田川とスカイツリーを眺めながら一息つけるテラス付きカフェ。',
+                        lat: 35.7112, lng: 139.8005,
+                        image: 'https://placehold.co/600x360/dcfce7/166534?text=Sumida+Cafe'
+                    }
+                ]
+            },
+            umeda: {
+                label: '大阪・梅田',
+                defaultCoords: { lat: 34.7025, lng: 135.4959 },
+                defaultName: '大阪府大阪市北区（大阪・梅田駅周辺）',
+                fallbackTransit: [
+                    { id: 'fb_um1', type: 'train', name: '大阪駅', operator: 'JR西日本', line: '大阪環状線・JR京都線', lat: 34.7025, lng: 135.4959, initialSec: 88, status: '平常運転' },
+                    { id: 'fb_um2', type: 'train', name: '大阪梅田駅', operator: '阪急電鉄', line: '神戸線・宝塚線・京都線', lat: 34.7055, lng: 135.4981, initialSec: 135, status: '平常運転' },
+                    { id: 'fb_um3', type: 'train', name: '梅田駅', operator: 'Osaka Metro', line: '御堂筋線（なんば方面）', lat: 34.7020, lng: 135.4979, initialSec: 52, status: '平常運転' },
+                    { id: 'fb_um4', type: 'train', name: '大阪梅田駅', operator: '阪神電車', line: '阪神本線（神戸三宮方面）', lat: 34.7009, lng: 135.4963, initialSec: 195, status: '平常運転' },
+                    { id: 'fb_um5', type: 'bus', name: '大阪駅前', operator: '大阪シティバス', line: '36号・地下鉄門真南行', lat: 34.7016, lng: 135.4969, initialSec: 120, status: '平常運転' },
+                    { id: 'fb_um6', type: 'bus', name: '新阪急ホテル前', operator: '阪急バス', line: '空港リムジン（伊丹空港行）', lat: 34.7048, lng: 135.4976, initialSec: 340, status: '平常運転' }
+                ],
+                spots: [
+                    {
+                        id: 'um1', name: '梅田スカイビル・空中庭園', category: 'sightseeing', categoryLabel: '観光',
+                        subCategory: 'view', subCategoryLabel: '景色・展望',
+                        rating: 4.6, desc: '地上173mの開放的な屋上展望台から大阪の街並みを360度一望できる名所。',
+                        lat: 34.7052, lng: 135.4905,
+                        image: 'https://placehold.co/600x360/e0e7ff/3730a3?text=Umeda+Sky+Building'
+                    },
+                    {
+                        id: 'um2', name: 'グランフロント大阪・うめきた', category: 'gourmet', categoryLabel: 'グルメ',
+                        subCategory: 'local', subCategoryLabel: '地元グルメ',
+                        rating: 4.5, desc: '最新のレストランやカフェが集まる大型複合施設。緑豊かな広場でリラックスできます。',
+                        lat: 34.7042, lng: 135.4945,
+                        image: 'https://placehold.co/600x360/fef3c7/92400e?text=Grand+Front+Osaka'
+                    },
+                    {
+                        id: 'um3', name: '中之島リバーサイドカフェ', category: 'cafe', categoryLabel: 'カフェ',
+                        subCategory: 'sweets', subCategoryLabel: 'スイーツ',
+                        rating: 4.6, desc: '堂島川沿いのテラス席で、レトロな建築を眺めながらスイーツと珈琲を楽しめる人気カフェ。',
+                        lat: 34.6921, lng: 135.5030,
+                        image: 'https://placehold.co/600x360/dcfce7/166534?text=Nakanoshima+Cafe'
+                    }
+                ]
+            }
+        };
+
+        // 大カテゴリごとのサブカテゴリ定義
+        const SUB_CATEGORIES = {
+            sightseeing: [
+                { id: 'all', label: 'すべて' },
+                { id: 'shrine', label: '神社・史跡' },
+                { id: 'view', label: '景色・展望' },
+                { id: 'park', label: '公園・自然' }
+            ],
+            gourmet: [
+                { id: 'all', label: 'すべて' },
+                { id: 'noodle', label: '麺類' },
+                { id: 'local', label: '地元グルメ' },
+                { id: 'izakaya', label: '居酒屋・食堂' }
+            ],
+            cafe: [
+                { id: 'all', label: 'すべて' },
+                { id: 'roastery', label: 'ロースタリー' },
+                { id: 'sweets', label: 'スイーツ' },
+                { id: 'retro', label: 'レトロ喫茶' }
+            ]
+        };
+
+        // アプリ状態
+        let currentArea = 'kurosaki';
+        let currentCoords = { ...AREA_DATA.kurosaki.defaultCoords };
+        let currentView = 'transit'; // 'transit' | 'spots'
+        let currentMode = 'all';     // 'all' | 'train' | 'bus'
+        let currentOperator = 'all'; // 動的抽出された運行会社
+        let currentCategory = 'all'; // 'all' | 'sightseeing' | 'gourmet' | 'cafe'
+        let currentSubCategory = 'all'; // サブカテゴリ
+        let onlySpots5km = false;
+        let transitItems = [];       // 5km圏内の駅・バス停データ
+        let isDemoFallback = false;
+
+        // 2点間の距離計算（Haversine formula）
+        function calcDistanceKm(lat1, lng1, lat2, lng2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLng = (lng2 - lng1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        }
+
+        function formatDistance(distKm) {
+            if (distKm < 1) {
+                return `${Math.round((distKm * 1000) / 10) * 10}m`;
+            }
+            return `${distKm.toFixed(1)}km`;
+        }
+
+        function estimateWalkMinutes(distKm) {
+            const mins = Math.max(1, Math.round((distKm * 1000) / 80));
+            return `徒歩約${mins}分`;
+        }
+
+        function formatCountdown(sec) {
+            if (sec <= 15) return { text: 'まもなく発車', urgent: true };
+            if (sec < 60) return { text: `あと ${sec}秒`, urgent: true };
+            const m = Math.floor(sec / 60);
+            const s = String(sec % 60).padStart(2, '0');
+            return { text: `あと ${m}分${s}秒`, urgent: m <= 2 };
+        }
+
+        function formatDepartureClock(secFromNow) {
+            const d = new Date(Date.now() + secFromNow * 1000);
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        // OpenStreetMap Overpass API で5km圏内の駅・バス停を取得（タイムアウト時はフォールバック）
+        async function scanNearbyTransit(lat, lng) {
+            const loadingEl = document.getElementById('transit-loading');
+            const listEl = document.getElementById('transit-list');
+            const badgeEl = document.getElementById('data-source-badge');
+
+            loadingEl.classList.remove('hidden');
+            listEl.classList.add('hidden');
+            badgeEl.textContent = 'スキャン中...';
+            badgeEl.className = 'shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200';
+
+            const query = `
+                [out:json][timeout:10];
+                (
+                    node["railway"="station"](around:5000,${lat},${lng});
+                    node["highway"="bus_stop"](around:5000,${lat},${lng});
+                );
+                out body 45;
+            `;
+
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 9000);
+
+            try {
+                const res = await fetch('https://overpass-api.de/api/interpreter', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                    body: 'data=' + encodeURIComponent(query),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (!res.ok) throw new Error('Overpass API Error');
+                const data = await res.json();
+
+                if (!data.elements || data.elements.length === 0) {
+                    throw new Error('No elements found');
+                }
+
+                // 取得したデータを整形＆重複削除
+                const seen = new Set();
+                const parsed = [];
+                for (const el of data.elements) {
+                    const tags = el.tags || {};
+                    const name = tags.name || tags['name:ja'];
+                    if (!name) continue;
+
+                    const isTrain = tags.railway === 'station';
+                    const type = isTrain ? 'train' : 'bus';
+                    const operator = tags.operator || tags.network || (isTrain ? '鉄道（事業者未設定）' : '路線バス（事業者未設定）');
+                    const dedupKey = `${type}:${name}:${operator}`;
+                    if (seen.has(dedupKey)) continue;
+                    seen.add(dedupKey);
+
+                    const distKm = calcDistanceKm(lat, lng, el.lat, el.lon);
+                    if (distKm > 5.05) continue;
+
+                    parsed.push({
+                        id: `osm_${el.id}`,
+                        type,
+                        name,
+                        operator,
+                        line: tags.line || tags.route_ref || (isTrain ? '最寄り駅（リアルタイム風デモ時刻）' : 'バス停（リアルタイム風デモ時刻）'),
+                        lat: el.lat,
+                        lng: el.lon,
+                        distKm,
+                        remainingSec: 45 + Math.floor(Math.random() * 340),
+                        status: Math.random() > 0.15 ? '平常運転' : '2分遅れ'
+                    });
+                }
+
+                if (parsed.length === 0) throw new Error('No named stops');
+
+                // 距離順にソート
+                parsed.sort((a, b) => a.distKm - b.distKm);
+                transitItems = parsed;
+                isDemoFallback = false;
+
+                badgeEl.textContent = `OSM実データ ${parsed.length}件`;
+                badgeEl.className = 'shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                showToast(`5km圏内で ${parsed.length}件 の駅・バス停を検出しました`);
+            } catch (err) {
+                clearTimeout(timeoutId);
+                // フォールバック：エリアに応じたデモデータを使用
+                const fallback = AREA_DATA[currentArea].fallbackTransit;
+                transitItems = fallback
+                    .map(item => ({
+                        ...item,
+                        distKm: calcDistanceKm(lat, lng, item.lat, item.lng),
+                        remainingSec: item.initialSec
+                    }))
+                    .sort((a, b) => a.distKm - b.distKm);
+                isDemoFallback = true;
+
+                badgeEl.textContent = '※デモデータ表示中';
+                badgeEl.className = 'shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+                showToast('API接続がタイムアウトしたためデモデータを表示します');
+            } finally {
+                loadingEl.classList.add('hidden');
+                listEl.classList.remove('hidden');
+                currentOperator = 'all';
+                renderOperatorChips();
+                renderTransitList();
+            }
+        }
+
+        // 検出データから運行会社（operator）を重複なしで抽出してボタン生成
+        function renderOperatorChips() {
+            const container = document.getElementById('operator-chips');
+            const modeFiltered = transitItems.filter(item => currentMode === 'all' || item.type === currentMode);
+            const operators = Array.from(new Set(modeFiltered.map(item => item.operator)));
+
+            // 選択中の運行会社が現在の絞り込みに無ければリセット
+            if (currentOperator !== 'all' && !operators.includes(currentOperator)) {
+                currentOperator = 'all';
+            }
+
+            const chips = [
+                { id: 'all', label: 'すべての会社' },
+                ...operators.map(op => ({ id: op, label: op }))
+            ];
+
+            container.innerHTML = chips.map(chip => {
+                const isActive = chip.id === currentOperator;
+                const cls = isActive
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                return `
+                    <button data-operator="${chip.id.replace(/"/g, '&quot;')}" class="op-chip shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all ${cls}">
+                        ${chip.label}
+                    </button>
+                `;
+            }).join('');
+
+            container.querySelectorAll('.op-chip').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    currentOperator = e.currentTarget.dataset.operator;
+                    renderOperatorChips();
+                    renderTransitList();
+                });
+            });
+        }
+
+        // 5km圏内の駅・バス停＆次発カウントダウンリスト描画
+        function renderTransitList() {
+            const container = document.getElementById('transit-list');
+            const countEl = document.getElementById('transit-count');
+
+            const filtered = transitItems.filter(item => {
+                const matchMode = currentMode === 'all' || item.type === currentMode;
+                const matchOp = currentOperator === 'all' || item.operator === currentOperator;
+                return matchMode && matchOp;
+            });
+
+            countEl.textContent = `${filtered.length}件`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-6 text-center border border-slate-200/80 text-xs text-slate-500">
+                        該当する駅・バス停が見つかりませんでした。
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => {
+                const isTrain = item.type === 'train';
+                const cd = formatCountdown(item.remainingSec);
+                const depTime = formatDepartureClock(item.remainingSec);
+                const typeBadge = isTrain
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-emerald-600 text-white';
+                const typeLabel = isTrain ? '電車' : 'バス';
+                const statusClass = item.status === '平常運転'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-100 text-amber-800 border-amber-200';
+                const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}&travelmode=walking`;
+                return `
+                <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${typeBadge}">${typeLabel}</span>
+                                <span class="text-[11px] font-bold text-slate-700 truncate">${item.operator}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusClass}">${item.status}</span>
+                            </div>
+                            <h3 class="font-bold text-sm text-slate-900 truncate">${item.name}</h3>
+                            <p class="text-[11px] text-slate-500 truncate">${item.line}</p>
+                        </div>
+                        <div class="text-right shrink-0 tabular-nums">
+                            <div class="text-xs font-extrabold ${cd.urgent ? 'text-rose-600 animate-pulse-soft' : 'text-blue-600'}">${cd.text}</div>
+                            <div class="text-[11px] font-semibold text-slate-500">発 ${depTime}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
+                        <span class="text-slate-500 font-medium tabular-nums">
+                            ${formatDistance(item.distKm)} · ${estimateWalkMinutes(item.distKm)}
+                        </span>
+                        <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
+                           class="inline-flex items-center gap-1 font-bold text-blue-600 hover:text-blue-800">
+                            <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+                            <span>徒歩経路</span>
+                        </a>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // サブカテゴリフィルター描画
+        function renderSubCategoryFilters() {
+            const container = document.getElementById('subcategory-filters');
+            const options = SUB_CATEGORIES[currentCategory];
+
+            if (!options || currentCategory === 'all') {
+                container.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+
+            container.classList.remove('hidden');
+            container.innerHTML = options.map(opt => {
+                const isActive = opt.id === currentSubCategory;
+                const cls = isActive
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                return `
+                    <button data-subcategory="${opt.id}" class="subcat-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-bold border transition-all ${cls}">
+                        ${opt.label}
+                    </button>
+                `;
+            }).join('');
+
+            container.querySelectorAll('.subcat-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    currentSubCategory = e.currentTarget.dataset.subcategory;
+                    renderSubCategoryFilters();
+                    renderSpots();
+                });
+            });
+        }
+
+        // 観光・グルメ一覧描画
+        function renderSpots() {
+            const area = AREA_DATA[currentArea];
+            const container = document.getElementById('spot-list');
+            const countEl = document.getElementById('spot-count');
+
+            const filtered = area.spots
+                .map(s => ({
+                    ...s,
+                    distKm: calcDistanceKm(currentCoords.lat, currentCoords.lng, s.lat, s.lng)
+                }))
+                .filter(s => currentCategory === 'all' || s.category === currentCategory)
+                .filter(s => currentSubCategory === 'all' || s.subCategory === currentSubCategory)
+                .filter(s => !onlySpots5km || s.distKm <= 5)
+                .sort((a, b) => a.distKm - b.distKm);
+
+            countEl.textContent = `${filtered.length}件`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center border border-slate-200/80 text-xs text-slate-500">条件に合うスポットがありません。</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(spot => {
+                const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}&travelmode=transit`;
+                return `
+                <article class="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-200/80">
+                    <div class="relative h-40 bg-slate-200">
+                        <img src="${spot.image}" alt="${spot.name}" class="w-full h-full object-cover" loading="lazy"
+                             onerror="this.src='https://placehold.co/600x360/e2e8f0/475569?text=No+Image'">
+                        <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                            <span class="bg-slate-900/80 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1 rounded-full">
+                                ${spot.categoryLabel}
+                            </span>
+                            ${spot.subCategoryLabel ? `
+                            <span class="bg-white/90 backdrop-blur-sm text-slate-800 text-[10px] font-bold px-2 py-1 rounded-full shadow-sm">
+                                ${spot.subCategoryLabel}
+                            </span>` : ''}
+                        </div>
+                        <span class="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-slate-800 text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm tabular-nums">
+                            ${formatDistance(spot.distKm)} · ${estimateWalkMinutes(spot.distKm)}
+                        </span>
+                    </div>
+                    <div class="p-4 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <h3 class="font-bold text-sm text-slate-900 leading-snug">${spot.name}</h3>
+                            <div class="flex items-center gap-0.5 text-amber-500 shrink-0 text-xs font-bold">
+                                <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400"></i>
+                                <span class="tabular-nums">${spot.rating.toFixed(1)}</span>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-600 leading-relaxed">${spot.desc}</p>
+                        <div class="pt-1">
+                            <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
+                               class="w-full flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition-colors">
+                                <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+                                <span>Googleマップで経路案内（電車・バス）</span>
+                            </a>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // 逆ジオコーディング：緯度・経度から「都道府県 市区町村 町名・地区名」を取得
+        async function fetchAreaName(lat, lng) {
+            const locText = document.getElementById('location-text');
+            locText.textContent = '地区名を取得中...';
+
+            // 1. まず OpenStreetMap Nominatim で都道府県〜町名・地区名まで取得を試みる
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+                const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=ja&zoom=16`;
+                const res = await fetch(nomUrl, { signal: controller.signal });
+                clearTimeout(timeoutId);
+
+                if (res.ok) {
+                    const data = await res.json();
+                    const addr = data.address || {};
+                    const pref = addr.province || addr.state || '';
+                    const city = addr.city || addr.town || addr.village || '';
+                    const ward = addr.suburb || addr.city_district || addr.ward || '';
+                    const neighbourhood = addr.neighbourhood || addr.quarter || addr.road || '';
+                    const parts = [pref, city, ward, neighbourhood].filter(Boolean);
+                    // 重複を除去して結合
+                    const uniqueParts = parts.filter((v, i, a) => a.indexOf(v) === i);
+                    if (uniqueParts.length > 0) {
+                        locText.textContent = uniqueParts.join(' ');
+                        return;
+                    }
+                }
+            } catch (e) {
+                // Nominatimがタイムアウト・失敗した場合は国土地理院APIへフォールバック
+            }
+
+            // 2. 国土地理院 リバースジオコーダー API（フォールバック）
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+                const gsiUrl = `https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lng}`;
+                const res = await fetch(gsiUrl, { signal: controller.signal });
+                clearTimeout(timeoutId);
+
+                if (res.ok) {
+                    const data = await res.json();
+                    const lv01 = data.results && data.results.lv01Nm;
+                    if (lv01) {
+                        locText.textContent = `${lv01} 周辺`;
+                        return;
+                    }
+                }
+            } catch (e) {
+                // 両方失敗した場合は座標を表示
+            }
+
+            locText.textContent = `現在地 (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        }
+
+        // 現在地取得（Geolocation API）
+        function fetchLocation() {
+            const locText = document.getElementById('location-text');
+            locText.textContent = '現在地を取得中...';
+
+            if (!navigator.geolocation) {
+                locText.textContent = '福岡県 北九州市八幡西区（初期位置）';
+                showToast('お使いのブラウザは位置情報に対応していません');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    currentCoords = { lat, lng };
+                    fetchAreaName(lat, lng);
+                    renderSpots();
+                    scanNearbyTransit(lat, lng);
+                },
+                () => {
+                    locText.textContent = '福岡県 北九州市八幡西区（初期位置）';
+                    showToast('位置情報を取得できませんでした。初期位置で5km圏内を検索します');
+                    scanNearbyTransit(currentCoords.lat, currentCoords.lng);
+                },
+                { enableHighAccuracy: true, timeout: 6000 }
+            );
+        }
+
+        // 下部ナビ切替
+        function switchView(view) {
+            currentView = view;
+            const transitView = document.getElementById('view-transit');
+            const spotsView = document.getElementById('view-spots');
+
+            if (view === 'transit') {
+                transitView.classList.remove('hidden');
+                spotsView.classList.add('hidden');
+            } else {
+                transitView.classList.add('hidden');
+                spotsView.classList.remove('hidden');
+            }
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.className = btn.dataset.view === view
+                    ? 'nav-tab flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-blue-600 bg-blue-50/70 transition-colors'
+                    : 'nav-tab flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-slate-500 hover:text-slate-800 transition-colors';
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // トースト通知
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+
+        // 毎秒カウントダウン＆現在時刻更新
+        function startLiveTicker() {
+            const update = () => {
+                const now = new Date();
+                document.getElementById('live-clock').textContent =
+                    `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+                if (transitItems.length > 0 && currentView === 'transit') {
+                    transitItems.forEach(t => {
+                        t.remainingSec -= 1;
+                        if (t.remainingSec <= 0) {
+                            t.remainingSec = 180 + Math.floor(Math.random() * 180);
+                        }
+                    });
+                    renderTransitList();
+                }
+            };
+            update();
+            setInterval(update, 1000);
+        }
+
+        // イベント登録
+        document.getElementById('btn-location').addEventListener('click', fetchLocation);
+        document.getElementById('btn-rescan').addEventListener('click', () => {
+            scanNearbyTransit(currentCoords.lat, currentCoords.lng);
+        });
+
+        document.querySelectorAll('.mode-tab').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                currentMode = e.currentTarget.dataset.mode;
+                document.querySelectorAll('.mode-tab').forEach(b => {
+                    b.className = b.dataset.mode === currentMode
+                        ? 'mode-tab py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-900 text-white shadow-sm'
+                        : 'mode-tab py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900';
+                });
+                renderOperatorChips();
+                renderTransitList();
+            });
+        });
+
+        document.querySelectorAll('.cat-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                currentCategory = e.currentTarget.dataset.category;
+                currentSubCategory = 'all';
+                document.querySelectorAll('.cat-btn').forEach(b => {
+                    b.className = b.dataset.category === currentCategory
+                        ? 'cat-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-slate-900 text-white shadow-sm'
+                        : 'cat-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-50';
+                });
+                renderSubCategoryFilters();
+                renderSpots();
+            });
+        });
+
+        document.getElementById('btn-spot-5km').addEventListener('click', (e) => {
+            onlySpots5km = !onlySpots5km;
+            e.currentTarget.className = onlySpots5km
+                ? 'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-blue-600 text-white border border-blue-600 shadow-sm'
+                : 'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all bg-white text-blue-600 border border-blue-200 hover:bg-blue-50';
+            renderSpots();
+        });
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                switchView(e.currentTarget.dataset.view);
+            });
+        });
+
+        // 初期化
+        window.addEventListener('DOMContentLoaded', () => {
+            renderSpots();
+            scanNearbyTransit(currentCoords.lat, currentCoords.lng);
+            startLiveTicker();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
