@@ -45,7 +45,7 @@
         <!-- ステータスバナー -->
         <div id="mode-banner" class="bg-slate-900 text-slate-200 text-[11px] py-1.5 px-4 flex items-center justify-center gap-1.5 sticky top-0 z-40">
             <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
-            <span id="mode-banner-text" class="truncate">5km圏内スキャン対応：Overpass API ＋ リアルタイム風デモ時刻</span>
+            <span id="mode-banner-text" class="truncate">5km圏内スキャン対応：Overpass API ＋ 時刻はGoogle検索で表示</span>
         </div>
 
         <!-- スティッキーヘッダー -->
@@ -304,22 +304,20 @@
                         type: 'train',
                         name: '博多駅',
                         operator: 'JR九州',
-                        line: '鹿児島本線・新幹線（リアルタイム風デモ時刻）',
+                        line: '鹿児島本線・新幹線',
                         lat: 33.5902,
                         lng: 130.4207,
-                        initialSec: 150,
-                        status: '平常運転'
+                        status: 'Google検索で確認'
                     },
                     {
                         id: 'fb_2',
                         type: 'bus',
                         name: '博多バスターミナル',
                         operator: '西鉄バス',
-                        line: 'バス停（リアルタイム風デモ時刻）',
+                        line: '路線バス・高速バス',
                         lat: 33.5897,
                         lng: 130.4216,
-                        initialSec: 80,
-                        status: '平常運転'
+                        status: 'Google検索で確認'
                     }
                 ]
             }
@@ -497,17 +495,9 @@
             return `徒歩約${mins}分`;
         }
 
-        function formatCountdown(sec) {
-            if (sec <= 15) return { text: 'まもなく発車', urgent: true };
-            if (sec < 60) return { text: `あと ${sec}秒`, urgent: true };
-            const m = Math.floor(sec / 60);
-            const s = String(sec % 60).padStart(2, '0');
-            return { text: `あと ${m}分${s}秒`, urgent: m <= 2 };
-        }
-
-        function formatDepartureClock(secFromNow) {
-            const d = new Date(Date.now() + secFromNow * 1000);
-            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        function buildTimetableSearchUrl(item) {
+            const query = `${item.name} ${item.operator} 時刻表`;
+            return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
         }
 
         // 検出された運行会社フィルターチップの描画
@@ -612,12 +602,11 @@
                         type,
                         name,
                         operator,
-                        line: tags.line || tags.route_ref || (isTrain ? '最寄り駅（リアルタイム風デモ時刻）' : 'バス停（リアルタイム風デモ時刻）'),
+                        line: tags.line || tags.route_ref || (isTrain ? '最寄り駅' : 'バス停'),
                         lat: el.lat,
                         lng: el.lon,
                         distKm,
-                        remainingSec: 45 + Math.floor(Math.random() * 340),
-                        status: Math.random() > 0.15 ? '平常運転' : '2分遅れ'
+                        status: 'Google検索で確認'
                     });
                 }
 
@@ -739,16 +728,13 @@
 
             container.innerHTML = filtered.map(item => {
                 const isTrain = item.type === 'train';
-                const cd = formatCountdown(item.remainingSec);
-                const depTime = formatDepartureClock(item.remainingSec);
                 const typeBadge = isTrain
                     ? 'bg-indigo-600 text-white'
                     : 'bg-emerald-600 text-white';
                 const typeLabel = isTrain ? '電車' : 'バス';
-                const statusClass = item.status === '平常運転'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-amber-100 text-amber-800 border-amber-200';
+                const statusClass = 'bg-slate-100 text-slate-700 border-slate-200';
                 const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}&travelmode=walking`;
+                const timetableUrl = buildTimetableSearchUrl(item);
                 return `
                 <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
@@ -761,10 +747,11 @@
                             <h3 class="font-bold text-sm text-slate-900 truncate">${item.name}</h3>
                             <p class="text-[11px] text-slate-500 truncate">${item.line}</p>
                         </div>
-                        <div class="text-right shrink-0 tabular-nums">
-                            <div class="text-xs font-extrabold ${cd.urgent ? 'text-rose-600 animate-pulse-soft' : 'text-blue-600'}">${cd.text}</div>
-                            <div class="text-[11px] font-semibold text-slate-500">発 ${depTime}</div>
-                        </div>
+                        <a href="${timetableUrl}" target="_blank" rel="noopener noreferrer"
+                           class="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">
+                            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                            <span>時刻を検索</span>
+                        </a>
                     </div>
                     <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
                         <span class="text-slate-500 font-medium tabular-nums">
@@ -936,16 +923,6 @@
                 const now = new Date();
                 document.getElementById('live-clock').textContent =
                     `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-
-                if (transitItems.length > 0 && currentView === 'transit') {
-                    transitItems.forEach(t => {
-                        t.remainingSec -= 1;
-                        if (t.remainingSec <= 0) {
-                            t.remainingSec = 180 + Math.floor(Math.random() * 180);
-                        }
-                    });
-                    renderTransitList();
-                }
             };
             update();
             setInterval(update, 1000);
