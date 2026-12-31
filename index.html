@@ -80,7 +80,7 @@
                     </div>
                     <div class="min-w-0">
                         <div class="text-[10px] font-semibold text-slate-400 leading-none mb-0.5">現在のエリア</div>
-                        <div id="location-text" class="text-xs font-bold text-slate-800 truncate">福岡県 北九州市八幡西区（初期位置）</div>
+                        <div id="location-text" class="text-xs font-bold text-slate-800 truncate">福岡県 福岡市博多区 博多駅周辺（初期位置）</div>
                     </div>
                 </div>
                 <span id="data-source-badge" class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">
@@ -93,7 +93,7 @@
         <main class="flex-1 px-4 pt-4 space-y-4">
 
             <!-- ========== タブ1：交通（5km圏内） ========== -->
-            <div id="view-transit" class="space-y-4">
+            <div id="view-transit" class="hidden space-y-4">
 
                 <!-- 電車 / バス 切り替えタブ -->
                 <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 space-y-3">
@@ -153,7 +153,7 @@
             </div>
 
             <!-- ========== タブ2：観光・グルメ ========== -->
-            <div id="view-spots" class="hidden space-y-4">
+            <div id="view-spots" class="space-y-4">
                 <div class="flex items-center justify-between">
                     <div>
                         <h2 class="font-bold text-base text-slate-900">周辺の観光・グルメ検索</h2>
@@ -281,11 +281,11 @@
 
         <!-- 下部固定ナビゲーション（2タブ切替） -->
         <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-6 py-2 grid grid-cols-2 gap-2 z-30">
-            <button data-view="transit" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-blue-600 bg-blue-50/70 transition-colors">
+            <button data-view="transit" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-slate-500 hover:text-slate-800 transition-colors">
                 <i data-lucide="train-front" class="w-5 h-5"></i>
                 <span class="text-[11px] font-bold">交通（5km圏内）</span>
             </button>
-            <button data-view="spots" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-slate-500 hover:text-slate-800 transition-colors">
+            <button data-view="spots" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-blue-600 bg-blue-50/70 transition-colors">
                 <i data-lucide="utensils" class="w-5 h-5"></i>
                 <span class="text-[11px] font-bold">観光・グルメ</span>
             </button>
@@ -296,30 +296,30 @@
     <script>
         // デフォルト座標およびOverpass API失敗時のフォールバック用交通データ
         const AREA_DATA = {
-            kurosaki: {
-                defaultCoords: { lat: 33.8669, lng: 130.7662 },
+            hakata: {
+                defaultCoords: { lat: 33.5902, lng: 130.4207 },
                 fallbackTransit: [
                     {
                         id: 'fb_1',
                         type: 'train',
-                        name: '黒崎駅',
+                        name: '博多駅',
                         operator: 'JR九州',
-                        line: '鹿児島本線（リアルタイム風デモ時刻）',
-                        lat: 33.8669,
-                        lng: 130.7662,
-                        initialSec: 165,
+                        line: '鹿児島本線・新幹線（リアルタイム風デモ時刻）',
+                        lat: 33.5902,
+                        lng: 130.4207,
+                        initialSec: 150,
                         status: '平常運転'
                     },
                     {
                         id: 'fb_2',
                         type: 'bus',
-                        name: '西鉄黒崎バスセンター',
-                        operator: '西鉄バス北九州',
+                        name: '博多バスターミナル',
+                        operator: '西鉄バス',
                         line: 'バス停（リアルタイム風デモ時刻）',
-                        lat: 33.8663,
-                        lng: 130.7654,
-                        initialSec: 75,
-                        status: '2分遅れ'
+                        lat: 33.5897,
+                        lng: 130.4216,
+                        initialSec: 80,
+                        status: '平常運転'
                     }
                 ]
             }
@@ -379,9 +379,9 @@
         };
 
         // アプリ状態
-        let currentArea = 'kurosaki';
-        let currentCoords = { ...AREA_DATA.kurosaki.defaultCoords };
-        let currentView = 'transit';
+        let currentArea = 'hakata';
+        let currentCoords = { ...AREA_DATA.hakata.defaultCoords };
+        let currentView = 'spots';
         let currentMode = 'all';
         let currentOperator = 'all';
         let currentCategory = 'all';
@@ -886,8 +886,8 @@
                     scanNearbyTransit(lat, lng);
                 },
                 () => {
-                    locText.textContent = '福岡県 北九州市八幡西区（初期位置）';
-                    showToast('位置情報を取得できませんでした。初期位置で5km圏内を検索します');
+                    locText.textContent = '福岡県 福岡市博多区 博多駅周辺（初期位置）';
+                    showToast('位置情報を取得できませんでした。博多駅周辺で5km圏内を検索します');
                     scanNearbyTransit(currentCoords.lat, currentCoords.lng);
                 },
                 { enableHighAccuracy: true, timeout: 6000 }
@@ -1029,6 +1029,7 @@
         window.addEventListener('DOMContentLoaded', () => {
             updateGmapsSpotButtonLabel();
             renderSpots();
+            switchView('spots');
             scanNearbyTransit(currentCoords.lat, currentCoords.lng);
             startLiveTicker();
             lucide.createIcons();
