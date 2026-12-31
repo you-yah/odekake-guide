@@ -1030,7 +1030,7 @@
             updateGmapsSpotButtonLabel();
             renderSpots();
             switchView('spots');
-            scanNearbyTransit(currentCoords.lat, currentCoords.lng);
+            fetchLocation();
             startLiveTicker();
             lucide.createIcons();
         });
