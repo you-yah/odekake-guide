@@ -132,7 +132,7 @@
                         </div>
                     </div>
 
-                    <!-- Googleマップで正確なバス停・時刻を開くボタン（案1） -->
+                    <!-- Googleマップで正確なバス停・時刻を開くボタン -->
                     <button id="btn-open-gmaps-stops" type="button" class="w-full flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold py-2.5 px-3 rounded-xl transition-colors shadow-sm">
                         <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
                         <span>Googleマップで周辺のバス停・時刻を開く</span>
@@ -157,7 +157,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h2 class="font-bold text-base text-slate-900">周辺の観光・グルメ検索</h2>
-                        <p class="text-[11px] text-slate-500">カテゴリを選ぶと現在地周辺をGoogleマップで検索できます</p>
+                        <p class="text-[11px] text-slate-500">カテゴリを選ぶと現在地周辺をGoogleマップやGoogle検索で調べられます</p>
                     </div>
                 </div>
 
@@ -191,7 +191,7 @@
                     <!-- JSで動的生成 -->
                 </div>
 
-                <!-- 選んだカテゴリでGoogleマップの周辺検索を開くボタン -->
+                <!-- 選んだカテゴリでGoogleマップ／Google検索を開くボタン -->
                 <div class="grid grid-cols-1 gap-2">
                     <button id="btn-open-gmaps-spots" type="button" class="w-full flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold py-3 px-4 rounded-xl transition-colors shadow-sm">
                         <i data-lucide="search" class="w-4 h-4"></i>
@@ -199,16 +199,16 @@
                     </button>
                     <button id="btn-ask-gemini-spots" type="button" class="w-full flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 active:from-indigo-800 active:to-blue-800 text-white text-xs font-bold py-3 px-4 rounded-xl transition-all shadow-sm">
                         <i data-lucide="sparkles" class="w-4 h-4"></i>
-                        <span id="btn-ask-gemini-spots-text">質問をコピーしてGemini Webを開く</span>
+                        <span id="btn-ask-gemini-spots-text">Google検索でおすすめを調べる</span>
                     </button>
                 </div>
 
-                <!-- Geminiからのおすすめ結果エリア -->
+                <!-- 検索クエリ確認エリア -->
                 <div id="gemini-result-box" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-indigo-200/80 space-y-3">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-1.5">
-                            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
-                            <h3 id="gemini-result-title" class="font-bold text-xs text-slate-800">Gemini Web連携</h3>
+                            <i data-lucide="search" class="w-4 h-4 text-indigo-600"></i>
+                            <h3 id="gemini-result-title" class="font-bold text-xs text-slate-800">Google検索連携</h3>
                         </div>
                         <button id="btn-close-gemini" type="button" class="text-slate-400 hover:text-slate-600 p-1">
                             <i data-lucide="x" class="w-4 h-4"></i>
@@ -219,7 +219,7 @@
                         <button id="btn-copy-open-gemini-web" type="button"
                                 class="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">
                             <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                            <span>もう一度コピーしてGemini Webを開く</span>
+                            <span>もう一度Google検索を開く</span>
                         </button>
                     </div>
                 </div>
@@ -267,10 +267,10 @@
 
                     <button id="btn-choice-gemini" type="button" class="w-full flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 active:from-indigo-800 active:to-blue-800 text-white rounded-2xl px-4 py-3.5 shadow-sm transition-all">
                         <div class="flex items-center gap-2.5 text-left">
-                            <i data-lucide="sparkles" class="w-5 h-5 shrink-0"></i>
+                            <i data-lucide="search" class="w-5 h-5 shrink-0"></i>
                             <div>
-                                <div class="text-sm font-bold leading-tight">質問をコピーしてGemini Webを開く</div>
-                                <div class="text-[11px] text-indigo-100">質問文をコピー後、Geminiを開いて貼り付け</div>
+                                <div class="text-sm font-bold leading-tight">Google検索で調べる</div>
+                                <div class="text-[11px] text-indigo-100">エリア＋カテゴリで直接検索（AI概要も活用）</div>
                             </div>
                         </div>
                         <i data-lucide="chevron-right" class="w-4 h-4 shrink-0"></i>
@@ -299,15 +299,28 @@
             kurosaki: {
                 defaultCoords: { lat: 33.8669, lng: 130.7662 },
                 fallbackTransit: [
-                    { id: 'fb_kr1', type: 'train', name: '黒崎駅', operator: 'JR九州', line: '鹿児島本線（下り・博多方面）', lat: 33.8669, lng: 130.7662, initialSec: 145, status: '平常運転' },
-                    { id: 'fb_kr2', type: 'train', name: '黒崎駅前駅', operator: '筑豊電気鉄道', line: '筑豊電気鉄道線（直方方面）', lat: 33.8662, lng: 130.7670, initialSec: 92, status: '平常運転' },
-                    { id: 'fb_kr3', type: 'bus', name: '黒崎バスセンター', operator: '西鉄バス北九州', line: '1番・小倉・砂津方面', lat: 33.8665, lng: 130.7652, initialSec: 65, status: '平常運転' },
-                    { id: 'fb_kr4', type: 'bus', name: '西鉄黒崎バスセンター', operator: '西鉄バス北九州', line: '75番・折尾・八幡西方面', lat: 33.8661, lng: 130.7656, initialSec: 215, status: '2分遅れ' },
-                    { id: 'fb_kr5', type: 'bus', name: '熊手四ツ角', operator: '北九州市営バス', line: '若松・折尾方面', lat: 33.8648, lng: 130.7640, initialSec: 310, status: '平常運転' },
-                    { id: 'fb_kr6', type: 'train', name: '西黒崎駅', operator: '筑豊電気鉄道', line: '筑豊電気鉄道線（黒崎駅前行）', lat: 33.8641, lng: 130.7615, initialSec: 240, status: '平常運転' },
-                    { id: 'fb_kr7', type: 'train', name: '八幡駅', operator: 'JR九州', line: '鹿児島本線（上り・小倉方面）', lat: 33.8725, lng: 130.7932, initialSec: 185, status: '平常運転' },
-                    { id: 'fb_kr8', type: 'train', name: '折尾駅', operator: 'JR九州', line: '鹿児島本線・筑豊本線', lat: 33.8642, lng: 130.7131, initialSec: 270, status: '平常運転' },
-                    { id: 'fb_kr9', type: 'bus', name: '折尾駅西口', operator: '北九州市営バス', line: '学術研究都市方面', lat: 33.8638, lng: 130.7120, initialSec: 120, status: '平常運転' }
+                    {
+                        id: 'fb_1',
+                        type: 'train',
+                        name: '黒崎駅',
+                        operator: 'JR九州',
+                        line: '鹿児島本線（リアルタイム風デモ時刻）',
+                        lat: 33.8669,
+                        lng: 130.7662,
+                        initialSec: 165,
+                        status: '平常運転'
+                    },
+                    {
+                        id: 'fb_2',
+                        type: 'bus',
+                        name: '西鉄黒崎バスセンター',
+                        operator: '西鉄バス北九州',
+                        line: 'バス停（リアルタイム風デモ時刻）',
+                        lat: 33.8663,
+                        lng: 130.7654,
+                        initialSec: 75,
+                        status: '2分遅れ'
+                    }
                 ]
             }
         };
@@ -375,27 +388,19 @@
         let currentSubCategory = 'all';
         let transitItems = [];
         let pendingChoice = null;
-        let lastGeminiPrompt = '';
+        let lastSearchQuery = '';
 
-        function buildGeminiPrompt(keyword) {
+        function buildGoogleSearchQuery(keyword) {
             const areaName = document.getElementById('location-text').textContent.replace('（初期位置）', '').trim();
-            return `現在地は「${areaName}」（緯度:${currentCoords.lat.toFixed(4)}, 経度:${currentCoords.lng.toFixed(4)}）です。周辺の「${keyword}」でおすすめのスポット・お店を3つ厳選して、簡潔に教えてください。箇条書きで「・スポット名：特徴（1行）」の形式にしてください。`;
+            return `${areaName} ${keyword} おすすめ`;
         }
 
-        async function copyPromptAndOpenGeminiWeb(keyword = null) {
+        function openGoogleSearch(keyword = null) {
             const targetKeyword = keyword || getCurrentSpotSearchKeyword();
-            const prompt = lastGeminiPrompt || buildGeminiPrompt(targetKeyword);
-            try {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    await navigator.clipboard.writeText(prompt);
-                    showToast('質問文をコピーしました。Geminiで貼り付けてください');
-                } else {
-                    showToast('Geminiを開きます。質問文を手動で入力してください');
-                }
-            } catch (e) {
-                showToast('コピーできませんでしたが、Geminiを開きます');
-            }
-            window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
+            const query = buildGoogleSearchQuery(targetKeyword);
+            lastSearchQuery = query;
+            const url = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
         }
 
         function openSpotChoiceModal(label, query, icon) {
@@ -439,34 +444,33 @@
             const geminiLabelEl = document.getElementById('btn-ask-gemini-spots-text');
             if (geminiLabelEl) {
                 const keyword = getCurrentSpotSearchKeyword();
-                geminiLabelEl.textContent = `「${keyword}」をコピーしてGemini Webを開く`;
+                geminiLabelEl.textContent = `Google検索で「${keyword} おすすめ」を調べる`;
             }
         }
 
-        // 質問文をコピーしてGemini Webを開く（APIキー不要）
-        async function askGeminiForSpots(customKeyword = null) {
+        // Google検索を開く（コピー不要・直接検索）
+        function askGeminiForSpots(customKeyword = null) {
             const box = document.getElementById('gemini-result-box');
             const titleEl = document.getElementById('gemini-result-title');
             const contentEl = document.getElementById('gemini-result-content');
             const keyword = customKeyword || getCurrentSpotSearchKeyword();
-            const areaName = document.getElementById('location-text').textContent.replace('（初期位置）', '').trim();
-            const prompt = buildGeminiPrompt(keyword);
-            lastGeminiPrompt = prompt;
+            const query = buildGoogleSearchQuery(keyword);
+            lastSearchQuery = query;
 
-            const safePrompt = prompt
+            const safeQuery = query
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
 
             box.classList.remove('hidden');
-            titleEl.textContent = `Gemini Webへ送信する質問（${keyword}）`;
+            titleEl.textContent = `Google検索を実行（${keyword}）`;
             contentEl.innerHTML = `
-                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-slate-700">${safePrompt}</div>
-                <p class="text-[11px] text-slate-500">Web版GeminiはURLから直接入力できないため、質問文をコピーしました。開いたGeminiの入力欄で貼り付けてください。</p>
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-slate-700 font-medium">${safeQuery}</div>
+                <p class="text-[11px] text-slate-500">検索ワードをそのままGoogle検索で開きました。</p>
             `;
             box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-            await copyPromptAndOpenGeminiWeb(keyword);
+            openGoogleSearch(keyword);
         }
 
         // 2点間の距離計算（Haversine formula）
@@ -961,9 +965,10 @@
             const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(keyword)}&center=${currentCoords.lat},${currentCoords.lng}`;
             window.open(url, '_blank', 'noopener,noreferrer');
         });
-        document.getElementById('btn-ask-gemini-spots').addEventListener('click', askGeminiForSpots);
+        document.getElementById('btn-ask-gemini-spots').addEventListener('click', () => askGeminiForSpots());
         document.getElementById('btn-copy-open-gemini-web').addEventListener('click', () => {
-            copyPromptAndOpenGeminiWeb();
+            const q = lastSearchQuery || buildGoogleSearchQuery(getCurrentSpotSearchKeyword());
+            window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank', 'noopener,noreferrer');
         });
         document.getElementById('btn-close-gemini').addEventListener('click', () => {
             document.getElementById('gemini-result-box').classList.add('hidden');
